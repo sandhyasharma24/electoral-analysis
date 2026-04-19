@@ -1,0 +1,468 @@
+/* ============================================
+   ML MODEL — Training, Architecture, Results
+   ============================================ */
+
+/* --- ML Tab Layout --- */
+.ml-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-6);
+}
+
+.ml-full-width {
+  grid-column: 1 / -1;
+}
+
+/* --- Training Panel --- */
+.training-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  position: relative;
+  overflow: hidden;
+}
+
+.training-panel.training-active {
+  border-color: var(--accent-blue);
+  animation: glow 2s infinite;
+}
+
+.training-panel.training-complete {
+  border-color: var(--accent-emerald);
+}
+
+/* --- Model Architecture Diagram --- */
+.architecture-diagram {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  padding: var(--space-6) var(--space-4);
+  overflow-x: auto;
+}
+
+.arch-layer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 80px;
+}
+
+.arch-layer-box {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-align: center;
+  border: 1px solid;
+  min-width: 90px;
+  transition: all var(--transition-base);
+}
+
+.arch-layer-box:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+}
+
+.arch-layer-box.layer-input {
+  background: rgba(59, 130, 246, 0.12);
+  border-color: rgba(59, 130, 246, 0.3);
+  color: var(--accent-blue);
+}
+
+.arch-layer-box.layer-dense {
+  background: rgba(139, 92, 246, 0.12);
+  border-color: rgba(139, 92, 246, 0.3);
+  color: var(--accent-violet);
+}
+
+.arch-layer-box.layer-bn {
+  background: rgba(6, 182, 212, 0.12);
+  border-color: rgba(6, 182, 212, 0.3);
+  color: var(--accent-cyan);
+}
+
+.arch-layer-box.layer-dropout {
+  background: rgba(244, 63, 94, 0.12);
+  border-color: rgba(244, 63, 94, 0.3);
+  color: var(--accent-rose);
+}
+
+.arch-layer-box.layer-output {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: rgba(16, 185, 129, 0.3);
+  color: var(--accent-emerald);
+}
+
+.arch-layer-params {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.arch-arrow {
+  font-size: var(--text-lg);
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+/* --- Training Progress --- */
+.training-progress {
+  margin-top: var(--space-5);
+}
+
+.progress-bar-wrapper {
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-full);
+  height: 8px;
+  overflow: hidden;
+  margin: var(--space-3) 0;
+}
+
+.progress-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-blue), var(--accent-violet));
+  border-radius: var(--radius-full);
+  transition: width 0.3s ease;
+  position: relative;
+}
+
+.progress-bar-fill::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.15), transparent);
+  animation: shimmer 2s infinite;
+  background-size: 200% 100%;
+}
+
+.training-stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
+.training-stat {
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  text-align: center;
+}
+
+.training-stat-value {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  font-family: var(--font-mono);
+  color: var(--accent-blue);
+}
+
+.training-stat-label {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+/* --- Feature Importance --- */
+.feature-importance-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.feature-importance-name {
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--text-secondary);
+  min-width: 140px;
+  flex-shrink: 0;
+}
+
+.feature-importance-track {
+  flex: 1;
+  height: 20px;
+  background: var(--bg-tertiary);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  position: relative;
+}
+
+.feature-importance-fill {
+  height: 100%;
+  border-radius: var(--radius-sm);
+  transition: width 0.8s ease;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: var(--space-2);
+}
+
+.feature-importance-percent {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  font-family: var(--font-mono);
+  color: white;
+  text-shadow: 0 1px 2px rgba(0,0,0,0.3);
+}
+
+/* --- ML Predictions Table --- */
+.ml-predictions-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.ml-predictions-table th {
+  background: var(--bg-tertiary);
+  padding: var(--space-3) var(--space-4);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--text-tertiary);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: left;
+  border-bottom: 1px solid var(--border-default);
+}
+
+.ml-predictions-table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: var(--text-sm);
+}
+
+.ml-predictions-table tr:hover td {
+  background: rgba(59, 130, 246, 0.04);
+}
+
+.ml-rank {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--text-xs);
+  font-weight: 800;
+  font-family: var(--font-mono);
+}
+
+.ml-method-badge {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: var(--radius-full);
+  display: inline-block;
+}
+
+.ml-method-badge.badge-nn {
+  background: rgba(139, 92, 246, 0.15);
+  color: var(--accent-violet);
+  border: 1px solid rgba(139, 92, 246, 0.25);
+}
+
+.ml-method-badge.badge-mc {
+  background: rgba(6, 182, 212, 0.15);
+  color: var(--accent-cyan);
+  border: 1px solid rgba(6, 182, 212, 0.25);
+}
+
+.ml-method-badge.badge-formula {
+  background: rgba(245, 158, 11, 0.15);
+  color: var(--accent-amber);
+  border: 1px solid rgba(245, 158, 11, 0.25);
+}
+
+.ml-method-badge.badge-ensemble {
+  background: rgba(16, 185, 129, 0.15);
+  color: var(--accent-emerald);
+  border: 1px solid rgba(16, 185, 129, 0.25);
+}
+
+/* --- Monte Carlo Distribution --- */
+.mc-histogram {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 60px;
+  padding: var(--space-2) 0;
+}
+
+.mc-histogram-bar {
+  flex: 1;
+  background: var(--accent-cyan);
+  border-radius: 2px 2px 0 0;
+  transition: height 0.4s ease;
+  opacity: 0.7;
+  min-width: 3px;
+}
+
+.mc-histogram-bar:hover {
+  opacity: 1;
+}
+
+/* --- Confidence Meter --- */
+.confidence-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.confidence-dots {
+  display: flex;
+  gap: 3px;
+}
+
+.confidence-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--bg-tertiary);
+  transition: background var(--transition-fast);
+}
+
+.confidence-dot.active {
+  background: var(--accent-emerald);
+}
+
+.confidence-dot.medium {
+  background: var(--accent-amber);
+}
+
+.confidence-dot.low {
+  background: var(--accent-rose);
+}
+
+/* --- Epoch Log --- */
+.epoch-log {
+  max-height: 180px;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text-tertiary);
+  background: var(--bg-primary);
+  border-radius: var(--radius-md);
+  padding: var(--space-3);
+  border: 1px solid var(--border-subtle);
+}
+
+.epoch-log-entry {
+  padding: 2px 0;
+  display: flex;
+  gap: var(--space-4);
+}
+
+.epoch-log-entry .epoch-num {
+  color: var(--accent-blue);
+  min-width: 60px;
+}
+
+.epoch-log-entry .epoch-loss {
+  color: var(--accent-rose);
+}
+
+.epoch-log-entry .epoch-acc {
+  color: var(--accent-emerald);
+}
+
+/* --- Model Not Trained State --- */
+.ml-untrained-state {
+  text-align: center;
+  padding: var(--space-12) var(--space-8);
+}
+
+.ml-untrained-icon {
+  font-size: 64px;
+  margin-bottom: var(--space-4);
+  animation: pulse 3s infinite;
+}
+
+.ml-untrained-title {
+  font-size: var(--text-xl);
+  font-weight: 700;
+  margin-bottom: var(--space-2);
+}
+
+.ml-untrained-text {
+  font-size: var(--text-sm);
+  color: var(--text-tertiary);
+  max-width: 400px;
+  margin: 0 auto var(--space-6);
+  line-height: 1.6;
+}
+
+/* --- Comparison Cards --- */
+.model-comparison-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-4);
+}
+
+.model-comparison-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+  padding: var(--space-5);
+  position: relative;
+  overflow: hidden;
+}
+
+.model-comparison-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+}
+
+.model-comparison-card.card-nn::before {
+  background: var(--accent-violet);
+}
+
+.model-comparison-card.card-mc::before {
+  background: var(--accent-cyan);
+}
+
+.model-comparison-card.card-formula::before {
+  background: var(--accent-amber);
+}
+
+.model-comparison-card .card-method-name {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  margin-bottom: var(--space-3);
+}
+
+.model-comparison-card .card-method-description {
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* --- Responsive --- */
+@media (max-width: 1200px) {
+  .ml-layout {
+    grid-template-columns: 1fr;
+  }
+  .model-comparison-grid {
+    grid-template-columns: 1fr;
+  }
+  .training-stats {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .architecture-diagram {
+    flex-direction: column;
+  }
+  .arch-arrow {
+    transform: rotate(90deg);
+  }
+}

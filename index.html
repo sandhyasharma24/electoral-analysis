@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Predictive Electoral Analytics Matrix — Multi-dimensional candidate comparison and Probability of Win forecasting for Indian elections using OSINT intelligence.">
+  <title>ElectoMatrix — Predictive Electoral Analytics</title>
+
+  <!-- Stylesheets -->
+  <link rel="stylesheet" href="css/index.css">
+  <link rel="stylesheet" href="css/components.css">
+  <link rel="stylesheet" href="css/charts.css">
+  <link rel="stylesheet" href="css/ml.css">
+
+  <!-- Chart.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <!-- TensorFlow.js CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.20.0/dist/tf.min.js"></script>
+</head>
+<body>
+  <div id="app">
+
+    <!-- ========== HEADER ========== -->
+    <header class="app-header">
+      <div class="container">
+        <div class="app-logo">
+          <div class="app-logo-icon">📊</div>
+          <div>
+            <div class="app-logo-text">ElectoMatrix</div>
+          </div>
+          <span class="app-logo-badge">OSINT Powered</span>
+        </div>
+
+        <nav class="nav-tabs">
+          <button class="nav-tab active" data-view="dashboard">📋 Dashboard</button>
+          <button class="nav-tab" data-view="matrix">🔢 Matrix</button>
+          <button class="nav-tab" data-view="forecast">🎯 Forecast</button>
+          <button class="nav-tab" data-view="mlmodel">🧠 ML Model</button>
+        </nav>
+
+        <div class="header-actions">
+          <div class="select-wrapper">
+            <select class="select-custom" id="constituency-select">
+              <!-- Populated by JS -->
+            </select>
+          </div>
+          <button class="btn btn-primary" id="btn-add-candidate">+ Add Candidate</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ========== SENTIMENT TICKER ========== -->
+    <div class="container" style="margin-top: var(--space-4);">
+      <div class="ticker-wrapper">
+        <div class="ticker-label">
+          <span class="live-dot"></span>
+          OSINT FEED
+        </div>
+        <div class="ticker-content">
+          <div class="ticker-track" id="ticker-track">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ========== MAIN CONTENT ========== -->
+    <main class="main-content">
+      <div class="container">
+
+        <!-- ===== DASHBOARD VIEW ===== -->
+        <div class="view-panel active" id="view-dashboard">
+
+          <!-- Quick Stats Row -->
+          <div class="grid-4 stagger-children" style="margin-bottom: var(--space-6);">
+            <div class="quick-stat" id="stat-leader"></div>
+            <div class="quick-stat" id="stat-pow"></div>
+            <div class="quick-stat" id="stat-candidates"></div>
+            <div class="quick-stat" id="stat-competition"></div>
+          </div>
+
+          <!-- Constituency Info -->
+          <div class="constituency-info" id="constituency-info" style="margin-bottom: var(--space-6);">
+            <!-- Populated by JS -->
+          </div>
+
+          <!-- Dashboard Top Row -->
+          <div class="dashboard-top" style="margin-bottom: var(--space-6);">
+            <!-- Radar Chart -->
+            <div class="chart-container">
+              <div class="chart-header">
+                <div>
+                  <div class="chart-title">Multi-Factor Radar Analysis</div>
+                  <div class="chart-subtitle">Candidate strength comparison across 6 dimensions</div>
+                </div>
+              </div>
+              <div class="chart-canvas-wrapper radar-chart-container">
+                <canvas id="chart-radar" height="350"></canvas>
+              </div>
+              <div class="chart-legend" id="legend-radar"></div>
+            </div>
+
+            <!-- Weighted Score Contribution -->
+            <div class="chart-container">
+              <div class="chart-header">
+                <div>
+                  <div class="chart-title">Weighted Score Contribution</div>
+                  <div class="chart-subtitle">Factor-wise score breakdown per candidate</div>
+                </div>
+              </div>
+              <div class="chart-canvas-wrapper" style="height: 350px;">
+                <canvas id="chart-contribution"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Candidate Cards -->
+          <div class="section-header">
+            <div class="section-title">
+              <span class="icon">👥</span> Candidates
+            </div>
+            <div class="section-subtitle">Click to edit · Hover for actions</div>
+          </div>
+          <div class="dashboard-candidates stagger-children" id="candidate-cards">
+            <!-- Populated by JS -->
+          </div>
+
+        </div>
+
+        <!-- ===== MATRIX VIEW ===== -->
+        <div class="view-panel" id="view-matrix">
+
+          <div class="dashboard-top" style="margin-bottom: var(--space-6);">
+            <!-- Weight Configuration -->
+            <div class="weight-config">
+              <div class="card-header">
+                <div class="card-title">⚖️ Factor Weights</div>
+                <button class="btn btn-sm btn-secondary" id="btn-reset-weights">↺ Reset</button>
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: var(--space-4);">
+                <div class="factor-slider-group">
+                  <div class="factor-slider-header">
+                    <span class="factor-slider-label">🏛️ Incumbency Effect</span>
+                    <span class="factor-slider-value" id="weight-incumbency-value">15%</span>
+                  </div>
+                  <input type="range" class="factor-slider" id="weight-incumbency" min="0" max="40" value="15">
+                </div>
+                <div class="factor-slider-group">
+                  <div class="factor-slider-header">
+                    <span class="factor-slider-label">🏴 Party Strength</span>
+                    <span class="factor-slider-value" id="weight-partyStrength-value">25%</span>
+                  </div>
+                  <input type="range" class="factor-slider" id="weight-partyStrength" min="0" max="50" value="25">
+                </div>
+                <div class="factor-slider-group">
+                  <div class="factor-slider-header">
+                    <span class="factor-slider-label">📊 Past Work (OSINT)</span>
+                    <span class="factor-slider-value" id="weight-pastWork-value">15%</span>
+                  </div>
+                  <input type="range" class="factor-slider" id="weight-pastWork" min="0" max="40" value="15">
+                </div>
+                <div class="factor-slider-group">
+                  <div class="factor-slider-header">
+                    <span class="factor-slider-label">👥 Personal Base</span>
+                    <span class="factor-slider-value" id="weight-personalBase-value">20%</span>
+                  </div>
+                  <input type="range" class="factor-slider" id="weight-personalBase" min="0" max="50" value="20">
+                </div>
+                <div class="factor-slider-group">
+                  <div class="factor-slider-header">
+                    <span class="factor-slider-label">🏘️ Caste/Religious Base</span>
+                    <span class="factor-slider-value" id="weight-castBase-value">15%</span>
+                  </div>
+                  <input type="range" class="factor-slider" id="weight-castBase" min="0" max="40" value="15">
+                </div>
+                <div class="factor-slider-group">
+                  <div class="factor-slider-header">
+                    <span class="factor-slider-label">📱 Digital Sentiment</span>
+                    <span class="factor-slider-value" id="weight-digitalSentiment-value">10%</span>
+                  </div>
+                  <input type="range" class="factor-slider" id="weight-digitalSentiment" min="0" max="30" value="10">
+                </div>
+              </div>
+
+              <div id="weight-total" class="weight-total valid">Total: 100%</div>
+            </div>
+
+            <!-- Strategic Gaps -->
+            <div class="card">
+              <div class="card-header">
+                <div class="card-title">⚡ Strategic Gaps</div>
+              </div>
+              <div id="strategic-gaps">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- Comparison Matrix Table -->
+          <div class="chart-container" style="margin-bottom: var(--space-6); overflow-x: auto;">
+            <div class="chart-header">
+              <div>
+                <div class="chart-title">Candidate Comparison Matrix</div>
+                <div class="chart-subtitle">Heatmap-coded scores — brighter = stronger</div>
+              </div>
+            </div>
+            <table class="matrix-table">
+              <thead id="matrix-table-head"></thead>
+              <tbody id="matrix-table-body"></tbody>
+            </table>
+          </div>
+
+          <!-- Factor Bars Chart -->
+          <div class="chart-container">
+            <div class="chart-header">
+              <div>
+                <div class="chart-title">Factor-by-Factor Comparison</div>
+                <div class="chart-subtitle">Side-by-side horizontal bar comparison</div>
+              </div>
+            </div>
+            <div class="chart-canvas-wrapper" style="height: 400px;">
+              <canvas id="chart-factor-bars"></canvas>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- ===== FORECAST VIEW ===== -->
+        <div class="view-panel" id="view-forecast">
+
+          <!-- PoW Gauges -->
+          <div class="chart-container" style="margin-bottom: var(--space-6);">
+            <div class="chart-header">
+              <div>
+                <div class="chart-title">🎯 Probability of Win (PoW)</div>
+                <div class="chart-subtitle">Weighted blend of low, medium, and high turnout scenarios</div>
+              </div>
+            </div>
+            <div class="gauge-row" id="pow-gauges" style="padding: var(--space-4) 0;">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="forecast-layout">
+            <!-- Scenario Comparison Chart -->
+            <div class="chart-container">
+              <div class="chart-header">
+                <div>
+                  <div class="chart-title">Turnout Scenario Analysis</div>
+                  <div class="chart-subtitle">How varying voter turnout changes the race</div>
+                </div>
+              </div>
+              <div class="chart-canvas-wrapper" style="height: 350px;">
+                <canvas id="chart-scenarios"></canvas>
+              </div>
+            </div>
+
+            <!-- Ranking / Configuration -->
+            <div>
+              <!-- Swing Voter Config -->
+              <div class="card" style="margin-bottom: var(--space-4);">
+                <div class="card-header">
+                  <div class="card-title">🔄 Swing Voter %</div>
+                  <span class="factor-slider-value" id="swing-voter-value">12%</span>
+                </div>
+                <input type="range" class="factor-slider" id="swing-voter-slider" min="0" max="30" value="12" style="width: 100%;">
+                <p style="font-size: var(--text-xs); color: var(--text-muted); margin-top: var(--space-2);">Undecided voters distributed based on digital sentiment & past work record.</p>
+              </div>
+
+              <!-- Final Rankings -->
+              <div class="card">
+                <div class="card-header">
+                  <div class="card-title">🏆 Final Rankings</div>
+                </div>
+                <div id="ranking-table">
+                  <!-- Populated by JS -->
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ===== ML MODEL VIEW ===== -->
+        <div class="view-panel" id="view-mlmodel">
+
+          <!-- Model Methods Overview -->
+          <div class="model-comparison-grid" style="margin-bottom: var(--space-6);">
+            <div class="model-comparison-card card-nn">
+              <div class="card-method-name" style="color: var(--accent-violet)">🧠 Neural Network (TF.js)</div>
+              <div class="card-method-description">Deep neural network with 3 hidden layers trained on 2,500 synthetic Indian election scenarios. Uses 11 engineered features including relative advantages and interaction terms.</div>
+            </div>
+            <div class="model-comparison-card card-mc">
+              <div class="card-method-name" style="color: var(--accent-cyan)">🎲 Monte Carlo Simulation</div>
+              <div class="card-method-description">5,000 stochastic simulations with Gaussian noise injection, turnout variance, swing voter effects, and black swan event modeling. Produces confidence intervals.</div>
+            </div>
+            <div class="model-comparison-card card-formula">
+              <div class="card-method-name" style="color: var(--accent-amber)">📐 Weighted Formula</div>
+              <div class="card-method-description">Adjustable weighted-sum scoring with multi-scenario turnout adjustments and swing voter distribution. Baseline deterministic model.</div>
+            </div>
+          </div>
+
+          <!-- Training & Architecture Row -->
+          <div class="ml-layout" style="margin-bottom: var(--space-6);">
+            <!-- Training Panel -->
+            <div class="training-panel" id="training-panel">
+              <div class="card-header">
+                <div class="card-title">⚙️ Model Training Pipeline</div>
+                <button class="btn btn-primary" id="btn-train-model">▶ Train Neural Network</button>
+              </div>
+
+              <div id="training-content">
+                <div class="ml-untrained-state" id="untrained-state">
+                  <div class="ml-untrained-icon">🧠</div>
+                  <div class="ml-untrained-title">Neural Network Not Trained</div>
+                  <div class="ml-untrained-text">
+                    Click "Train Neural Network" to build and train a deep learning model on 2,500 synthetic election scenarios modeled after real Indian constituency patterns.
+                  </div>
+                </div>
+
+                <div id="training-active" style="display: none;">
+                  <div class="training-progress">
+                    <div style="display: flex; justify-content: space-between; font-size: var(--text-sm);">
+                      <span style="color: var(--text-secondary);">Training Progress</span>
+                      <span style="font-family: var(--font-mono); color: var(--accent-blue);" id="training-progress-text">Epoch 0/80</span>
+                    </div>
+                    <div class="progress-bar-wrapper">
+                      <div class="progress-bar-fill" id="training-progress-bar" style="width: 0%;"></div>
+                    </div>
+                  </div>
+
+                  <div class="training-stats">
+                    <div class="training-stat">
+                      <div class="training-stat-value" id="stat-loss">—</div>
+                      <div class="training-stat-label">Loss</div>
+                    </div>
+                    <div class="training-stat">
+                      <div class="training-stat-value" id="stat-val-loss">—</div>
+                      <div class="training-stat-label">Val Loss</div>
+                    </div>
+                    <div class="training-stat">
+                      <div class="training-stat-value" id="stat-accuracy" style="color: var(--accent-emerald)">—</div>
+                      <div class="training-stat-label">Accuracy</div>
+                    </div>
+                    <div class="training-stat">
+                      <div class="training-stat-value" id="stat-val-accuracy" style="color: var(--accent-emerald)">—</div>
+                      <div class="training-stat-label">Val Accuracy</div>
+                    </div>
+                  </div>
+
+                  <div class="epoch-log" id="epoch-log" style="margin-top: var(--space-4);"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Model Architecture -->
+            <div class="training-panel">
+              <div class="card-header">
+                <div class="card-title">🏗️ Network Architecture</div>
+                <span class="ml-method-badge badge-nn" id="model-params">— params</span>
+              </div>
+              <div class="architecture-diagram" id="architecture-diagram">
+                <div class="arch-layer">
+                  <div class="arch-layer-box layer-input">Input<br><small>11 features</small></div>
+                  <div class="arch-layer-params">11</div>
+                </div>
+                <div class="arch-arrow">→</div>
+                <div class="arch-layer">
+                  <div class="arch-layer-box layer-dense">Dense<br><small>64 units, ReLU</small></div>
+                  <div class="arch-layer-params">+L2 reg</div>
+                </div>
+                <div class="arch-arrow">→</div>
+                <div class="arch-layer">
+                  <div class="arch-layer-box layer-bn">BatchNorm</div>
+                  <div class="arch-layer-params"> </div>
+                </div>
+                <div class="arch-arrow">→</div>
+                <div class="arch-layer">
+                  <div class="arch-layer-box layer-dropout">Dropout<br><small>30%</small></div>
+                  <div class="arch-layer-params"> </div>
+                </div>
+                <div class="arch-arrow">→</div>
+                <div class="arch-layer">
+                  <div class="arch-layer-box layer-dense">Dense<br><small>32 units, ReLU</small></div>
+                  <div class="arch-layer-params">+L2 reg</div>
+                </div>
+                <div class="arch-arrow">→</div>
+                <div class="arch-layer">
+                  <div class="arch-layer-box layer-bn">BatchNorm</div>
+                  <div class="arch-layer-params"> </div>
+                </div>
+                <div class="arch-arrow">→</div>
+                <div class="arch-layer">
+                  <div class="arch-layer-box layer-dropout">Dropout<br><small>20%</small></div>
+                  <div class="arch-layer-params"> </div>
+                </div>
+                <div class="arch-arrow">→</div>
+                <div class="arch-layer">
+                  <div class="arch-layer-box layer-dense">Dense<br><small>16 units, ReLU</small></div>
+                  <div class="arch-layer-params"> </div>
+                </div>
+                <div class="arch-arrow">→</div>
+                <div class="arch-layer">
+                  <div class="arch-layer-box layer-output">Output<br><small>Sigmoid</small></div>
+                  <div class="arch-layer-params">Win/Lose</div>
+                </div>
+              </div>
+
+              <div style="margin-top: var(--space-4);">
+                <div class="card-title" style="margin-bottom: var(--space-3);">📐 Feature Engineering (11 inputs)</div>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); font-size: var(--text-xs); color: var(--text-tertiary);">
+                  <span>1. Incumbency Score (0-1)</span>
+                  <span>2. Party Strength (0-1)</span>
+                  <span>3. Past Work Score (0-1)</span>
+                  <span>4. Personal Base (0-1)</span>
+                  <span>5. Caste/Religious Base (0-1)</span>
+                  <span>6. Digital Sentiment (0-1)</span>
+                  <span style="color: var(--accent-violet)">7. Relative Party Advantage</span>
+                  <span style="color: var(--accent-violet)">8. Relative Personal Advantage</span>
+                  <span style="color: var(--accent-violet)">9. Relative Caste Advantage</span>
+                  <span style="color: var(--accent-violet)">10. Competition Density</span>
+                  <span style="color: var(--accent-violet)">11. Is Incumbent (binary)</span>
+                  <span style="color: var(--text-muted)">Purple = engineered features</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Training Charts Row -->
+          <div class="ml-layout" style="margin-bottom: var(--space-6);">
+            <!-- Loss Curve -->
+            <div class="chart-container">
+              <div class="chart-header">
+                <div>
+                  <div class="chart-title">📉 Loss Curve</div>
+                  <div class="chart-subtitle">Training vs validation loss (binary cross-entropy)</div>
+                </div>
+              </div>
+              <div class="chart-canvas-wrapper" style="height: 250px;">
+                <canvas id="chart-loss"></canvas>
+              </div>
+            </div>
+
+            <!-- Accuracy Curve -->
+            <div class="chart-container">
+              <div class="chart-header">
+                <div>
+                  <div class="chart-title">📈 Accuracy Curve</div>
+                  <div class="chart-subtitle">Training vs validation accuracy</div>
+                </div>
+              </div>
+              <div class="chart-canvas-wrapper" style="height: 250px;">
+                <canvas id="chart-accuracy"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Feature Importance & MC Results -->
+          <div class="ml-layout" style="margin-bottom: var(--space-6);">
+            <!-- Feature Importance -->
+            <div class="chart-container">
+              <div class="chart-header">
+                <div>
+                  <div class="chart-title">🔑 Feature Importance (Permutation)</div>
+                  <div class="chart-subtitle">Which factors matter most to the neural network</div>
+                </div>
+              </div>
+              <div id="feature-importance-container" style="padding: var(--space-2) 0;">
+                <div style="text-align: center; color: var(--text-muted); padding: var(--space-8); font-size: var(--text-sm);">Train the model to see feature importance</div>
+              </div>
+            </div>
+
+            <!-- Monte Carlo Results -->
+            <div class="chart-container">
+              <div class="chart-header">
+                <div>
+                  <div class="chart-title">🎲 Monte Carlo Simulation (5,000 runs)</div>
+                  <div class="chart-subtitle">Score distributions with uncertainty bounds</div>
+                </div>
+                <button class="btn btn-sm btn-secondary" id="btn-run-mc">🎲 Run Simulation</button>
+              </div>
+              <div id="mc-results-container">
+                <div style="text-align: center; color: var(--text-muted); padding: var(--space-8); font-size: var(--text-sm);">Click "Run Simulation" to begin</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Ensemble Predictions -->
+          <div class="chart-container ml-full-width" style="margin-bottom: var(--space-6);">
+            <div class="chart-header">
+              <div>
+                <div class="chart-title">🏆 Ensemble Predictions — All Methods Compared</div>
+                <div class="chart-subtitle">Neural Network vs Monte Carlo vs Weighted Formula — final ensemble = weighted average of all three</div>
+              </div>
+            </div>
+            <div style="overflow-x: auto;">
+              <table class="ml-predictions-table" id="ensemble-table">
+                <thead>
+                  <tr>
+                    <th>Rank</th>
+                    <th>Candidate</th>
+                    <th>Party</th>
+                    <th><span class="ml-method-badge badge-nn">Neural Net</span></th>
+                    <th><span class="ml-method-badge badge-mc">Monte Carlo</span></th>
+                    <th><span class="ml-method-badge badge-formula">Formula</span></th>
+                    <th><span class="ml-method-badge badge-ensemble">Ensemble PoW</span></th>
+                    <th>Confidence</th>
+                  </tr>
+                </thead>
+                <tbody id="ensemble-table-body">
+                  <tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: var(--space-8);">Train the model and run Monte Carlo to see ensemble predictions</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Ensemble Chart -->
+          <div class="chart-container ml-full-width">
+            <div class="chart-header">
+              <div>
+                <div class="chart-title">📊 Three-Method Comparison Chart</div>
+                <div class="chart-subtitle">Visual comparison of predictions across all methodologies</div>
+              </div>
+            </div>
+            <div class="chart-canvas-wrapper" style="height: 350px;">
+              <canvas id="chart-ensemble"></canvas>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+    </main>
+
+    <!-- ========== MODAL: Add/Edit Candidate ========== -->
+    <div class="modal-overlay" id="modal-overlay">
+      <div class="modal">
+        <div class="modal-header">
+          <h3 class="modal-title" id="modal-title">Add Candidate</h3>
+          <button class="modal-close" id="modal-close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="modal-name">Candidate Name</label>
+              <input class="form-input" type="text" id="modal-name" placeholder="e.g. Rajendra Verma">
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-party">Party Name</label>
+              <input class="form-input" type="text" id="modal-party" placeholder="e.g. Bhartiya Janata Party">
+            </div>
+          </div>
+          <div class="grid-2">
+            <div class="form-group">
+              <label class="form-label" for="modal-type">Candidate Type</label>
+              <select class="form-input" id="modal-type">
+                <option value="incumbent">Incumbent</option>
+                <option value="challenger" selected>Challenger</option>
+                <option value="independent">Independent</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label class="form-label" for="modal-description">Brief Description</label>
+              <input class="form-input" type="text" id="modal-description" placeholder="Key background info">
+            </div>
+          </div>
+
+          <h4 style="margin-top: var(--space-4); color: var(--text-secondary); font-size: var(--text-sm); text-transform: uppercase; letter-spacing: 0.06em;">Factor Scores (0–100)</h4>
+
+          <!-- Factor sliders -->
+          <div class="factor-slider-group">
+            <div class="factor-slider-header">
+              <span class="factor-slider-label">🏛️ Incumbency Effect</span>
+              <span class="factor-slider-value" id="modal-incumbency-value">0</span>
+            </div>
+            <input type="range" class="score-slider" id="modal-incumbency" min="0" max="100" value="0">
+          </div>
+          <div class="factor-slider-group">
+            <div class="factor-slider-header">
+              <span class="factor-slider-label">🏴 Party Strength</span>
+              <span class="factor-slider-value" id="modal-partyStrength-value">50</span>
+            </div>
+            <input type="range" class="score-slider" id="modal-partyStrength" min="0" max="100" value="50">
+          </div>
+          <div class="factor-slider-group">
+            <div class="factor-slider-header">
+              <span class="factor-slider-label">📊 Past Work (OSINT)</span>
+              <span class="factor-slider-value" id="modal-pastWork-value">50</span>
+            </div>
+            <input type="range" class="score-slider" id="modal-pastWork" min="0" max="100" value="50">
+          </div>
+          <div class="factor-slider-group">
+            <div class="factor-slider-header">
+              <span class="factor-slider-label">👥 Personal Base</span>
+              <span class="factor-slider-value" id="modal-personalBase-value">50</span>
+            </div>
+            <input type="range" class="score-slider" id="modal-personalBase" min="0" max="100" value="50">
+          </div>
+          <div class="factor-slider-group">
+            <div class="factor-slider-header">
+              <span class="factor-slider-label">🏘️ Caste/Religious Base</span>
+              <span class="factor-slider-value" id="modal-castBase-value">50</span>
+            </div>
+            <input type="range" class="score-slider" id="modal-castBase" min="0" max="100" value="50">
+          </div>
+          <div class="factor-slider-group">
+            <div class="factor-slider-header">
+              <span class="factor-slider-label">📱 Digital Sentiment</span>
+              <span class="factor-slider-value" id="modal-digitalSentiment-value">50</span>
+            </div>
+            <input type="range" class="score-slider" id="modal-digitalSentiment" min="0" max="100" value="50">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" id="modal-cancel">Cancel</button>
+          <button class="btn btn-primary" id="modal-save">💾 Save Candidate</button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Module Script -->
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
